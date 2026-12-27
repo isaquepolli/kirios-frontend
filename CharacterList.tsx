@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, MessageSquare, Edit3, Trash2, User } from 'lucide-react';
+import { Plus, User, Search } from 'lucide-react';
 import { api } from './config';
 
 interface Character {
   id: string;
   name: string;
   age?: number;
-  appearance?: string;
   personality?: string;
   avatarUrl?: string;
-  _count?: { conversations: number; memories: number };
+  seducao?: number;
+  afeto?: number;
+  relevancia?: number;
 }
 
 export default function CharacterList() {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -26,7 +28,7 @@ export default function CharacterList() {
     try {
       const res = await fetch(api('/api/characters'));
       const data = await res.json();
-      setCharacters(data);
+      setCharacters(Array.isArray(data) ? data : []);
     } catch (e) {
       console.error(e);
     } finally {
@@ -34,82 +36,75 @@ export default function CharacterList() {
     }
   };
 
-  const deleteCharacter = async (id: string) => {
-    if (!confirm('Excluir este personagem permanentemente?')) return;
-    await fetch(`/api/characters/${id}`, { method: 'DELETE' });
-    fetchCharacters();
-  };
-
-  if (loading) return <div className="text-center py-20 text-slate-400">Carregando personagens...</div>;
+  const filtered = characters.filter(c =>
+    c.name.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h2 className="text-3xl font-bold">Seus Personagens</h2>
-          <p className="text-slate-400 mt-1">Crie e converse com personagens únicos</p>
+    <div className="min-h-screen bg-black text-white pb-20">
+      <div className="sticky top-0 z-50 bg-black px-4 pt-3 pb-2">
+        <div className="flex items-center gap-3">
+          <div className="flex-1 relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" size={18} />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar personagens..."
+              className="w-full bg-zinc-900 rounded-full pl-10 pr-4 py-2.5 text-sm focus:outline-none"
+            />
+          </div>
         </div>
-        <Link
-          to="/create"
-          className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 px-5 py-3 rounded-xl font-medium transition"
-        >
-          <Plus size={20} /> Criar Novo
-        </Link>
+        <div className="flex gap-4 mt-3 text-sm overflow-x-auto pb-1">
+          <span className="text-white font-semibold border-b-2 border-white pb-1">Explorar</span>
+          <span className="text-zinc-500">Premium</span>
+          <span className="text-zinc-500">Hoje</span>
+          <span className="text-zinc-500">Em alta</span>
+        </div>
       </div>
 
-      {characters.length === 0 ? (
-        <div className="text-center py-20 border-2 border-dashed border-slate-700 rounded-2xl">
-          <User className="w-16 h-16 mx-auto text-slate-600 mb-4" />
-          <p className="text-xl text-slate-400">Nenhum personagem ainda</p>
-          <p className="text-slate-500 mt-2">Comece criando o seu primeiro personagem</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {characters.map((char) => (
-            <div key={char.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-5 hover:border-slate-700 transition group">
-              <div className="flex items-start gap-4">
-                <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center overflow-hidden flex-shrink-0">
+      <div className="px-3">
+        {loading ? (
+          <div className="text-center py-20 text-zinc-500">Carregando...</div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-20">
+            <User className="w-16 h-16 mx-auto text-zinc-700 mb-3" />
+            <p className="text-zinc-400">Nenhum personagem</p>
+            <Link to="/create" className="text-yellow-400 text-sm mt-2 inline-block">Criar agora</Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2.5">
+            {filtered.map((char) => (
+              <div
+                key={char.id}
+                onClick={() => navigate(`/chat/${char.id}`)}
+                className="bg-zinc-950 rounded-xl overflow-hidden"
+              >
+                <div className="aspect-[3/4] bg-zinc-900">
                   {char.avatarUrl ? (
-                    <img src={char.avatarUrl} alt={char.name} className="w-full h-full object-cover" />
+                    <img src={char.avatarUrl} alt="" className="w-full h-full object-cover" />
                   ) : (
-                    <User className="w-8 h-8 text-slate-500" />
+                    <div className="w-full h-full flex items-center justify-center">
+                      <User className="w-10 h-10 text-zinc-600" />
+                    </div>
                   )}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-lg truncate">{char.name}</h3>
-                  <p className="text-sm text-slate-400">{char.age ? `${char.age} anos` : 'Idade não definida'}</p>
-                  <p className="text-xs text-slate-500 mt-1 line-clamp-2">{char.personality || 'Sem descrição'}</p>
-                  <div className="flex gap-2 mt-2 text-[10px] text-slate-400">
-                    <span>S:{char.seducao ?? 10}</span>
-                    <span>A:{char.afeto ?? 10}</span>
-                    <span>R:{char.relevancia ?? 10}</span>
-                  </div>
+                <div className="p-2.5">
+                  <h3 className="font-semibold text-[15px] truncate">{char.name}</h3>
+                  <p className="text-xs text-zinc-400 line-clamp-2 mt-0.5">
+                    {char.personality || 'Toque para conversar'}
+                  </p>
                 </div>
               </div>
-              <div className="flex gap-2 mt-5">
-                <button
-                  onClick={() => navigate(`/chat/${char.id}`)}
-                  className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 py-2.5 rounded-lg text-sm font-medium transition"
-                >
-                  <MessageSquare size={16} /> Conversar
-                </button>
-                <button
-                  onClick={() => navigate(`/edit/${char.id}`)}
-                  className="p-2.5 bg-slate-800 hover:bg-slate-700 rounded-lg transition"
-                >
-                  <Edit3 size={16} />
-                </button>
-                <button
-                  onClick={() => deleteCharacter(char.id)}
-                  className="p-2.5 bg-slate-800 hover:bg-red-900/50 rounded-lg transition text-red-400"
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="fixed bottom-0 left-0 right-0 bg-black border-t border-zinc-900 flex items-center justify-around py-2">
+        <Link to="/create" className="w-14 h-14 bg-yellow-400 rounded-full flex items-center justify-center -mt-6">
+          <Plus size={28} className="text-black" />
+        </Link>
+      </div>
     </div>
   );
 }
